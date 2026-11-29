@@ -1,0 +1,63 @@
+"""HTML (from kiwix-serve) -> plain text with numbered links."""
+import subprocess
+from dataclasses import dataclass
+from urllib.parse import unquote, urldefrag, urljoin
+
+from bs4 import BeautifulSoup
+
+# noise in a text reader; trim this list if it eats too much
+JUNK = ["style", "script", "sup.reference", ".mw-editsection", ".navbox"]
+
+
+@dataclass
+class Link:
+    n: int
+    text: str
+    path: str  # article path, relative to /content/<book>/
+
+
+@dataclass
+class Article:
+    title: str
+    text: str
+    links: list[Link]
+
+
+def _internal_path(href, base_url, content_root):
+    """Article path for an internal link, or None to skip it."""
+    if not href or href.startswith("#"):
+        return None
+    full, _ = urldefrag(urljoin(base_url, href))
+    if not full.startswith(content_root):
+        return None  # external site
+    path = unquote(full[len(content_root):])
+    if not path or path.startswith("I/"):  # skip images
+        return None
+    return path
+
+
+def parse(html_bytes, base_url, content_root, columns=80):
+    soup = BeautifulSoup(html_bytes, "html.parser")
+    for selector in JUNK:
+        for el in soup.select(selector):
+            el.decompose()
+
+    h1 = soup.find("h1")
+    title = h1.get_text(strip=True) if h1 else (soup.title.string if soup.title else "?")
+
+    links, seen = [], {}  # seen: path -> number, so repeats share a number
+    for a in soup.find_all("a", href=True):
+        path = _internal_path(a["href"], base_url, content_root)
+        text = a.get_text(strip=True)
+        if path is None or not text:
+            continue
+        if path not in seen:
+            seen[path] = len(links) + 1
+            links.append(Link(seen[path], text, path))
+        a.append(f"[{seen[path]}]")  # marker right after the link text
+
+    out = subprocess.run(
+        ["pandoc", "-f", "html", "-t", "plain", f"--columns={columns}"],
+        input=str(soup), capture_output=True, text=True, check=True,
+    )
+    return Article(title, out.stdout, links) # type: ignore
