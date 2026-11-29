@@ -1,12 +1,12 @@
-[build-system]            # "how to build me"
-requires = ["hatchling"]  # the build tool pip should fetch
+[build-system]            
+requires = ["hatchling"]  
 build-backend = "hatchling.build"
 
-[project]                 # "what I am"
+[project]                 
 name = "wikicli"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["rich", "textual", "beautifulsoup4"]   # what I need at runtime
+dependencies = ["rich", "textual", "beautifulsoup4"]   
 
-[project.scripts]         # "commands to create on install"
+[project.scripts]         
 wiki = "wikicli.__main__:main"
