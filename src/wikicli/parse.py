@@ -6,7 +6,17 @@ from urllib.parse import unquote, urldefrag, urljoin
 from bs4 import BeautifulSoup
 
 # noise in a text reader; trim this list if it eats too much
-JUNK = ["style", "script", "sup.reference", ".mw-editsection", ".navbox"]
+JUNK = [
+    "style",
+    "script", 
+    "sup.reference", 
+    ".mw-editsection", 
+    ".navbox", 
+    '[style*="display:none"]', 
+    '[style*="display: none"]', 
+    ".geo-nondefault", 
+    ".infobox-image"
+]
 
 
 @dataclass
