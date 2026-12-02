@@ -11,7 +11,7 @@ WikiCLI (`wikicli`) is a command-line Wikipedia client for browsing and viewing 
 Clone the repository and install it locally:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Pixal-Byte/wiki-cli
 cd wiki-client
 pip install -e .
 ```
