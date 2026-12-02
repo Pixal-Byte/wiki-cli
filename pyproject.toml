@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "wikicli"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["rich", "textual", "beautifulsoup4"]   
+dependencies = ["rich", "textual", "beautifulsoup4", "pypandoc_binary"]   
 
 [project.scripts]         
 wiki = "wikicli.__main__:main"

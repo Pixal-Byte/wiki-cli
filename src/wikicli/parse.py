@@ -1,5 +1,5 @@
 """HTML (from kiwix-serve) -> plain text with numbered links."""
-import subprocess
+import pypandoc
 from dataclasses import dataclass
 from urllib.parse import unquote, urldefrag, urljoin
 
@@ -43,7 +43,7 @@ def parse(html_bytes, base_url, content_root, columns=80):
             el.decompose()
 
     h1 = soup.find("h1")
-    title = h1.get_text(strip=True) if h1 else (soup.title.string if soup.title else "?")
+    title: str = h1.get_text(strip=True) if h1 else (soup.title.string if soup.title else "?") # type: ignore
 
     links, seen = [], {}  # seen: path -> number, so repeats share a number
     for a in soup.find_all("a", href=True):
@@ -56,8 +56,5 @@ def parse(html_bytes, base_url, content_root, columns=80):
             links.append(Link(seen[path], text, path))
         a.append(f"[{seen[path]}]")  # marker right after the link text
 
-    out = subprocess.run(
-        ["pandoc", "-f", "html", "-t", "plain", f"--columns={columns}"],
-        input=str(soup), capture_output=True, text=True, check=True,
-    )
-    return Article(title, out.stdout, links) # type: ignore
+    text = pypandoc.convert_text(str(soup), "plain", format="html", extra_args=["--wrap=none"])
+    return Article(title, text, links, infobox_title, infobox_rows)
