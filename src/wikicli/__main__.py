@@ -8,14 +8,9 @@ from urllib.error import URLError
 from . import client
 from .parse import parse
 
-
-def columns():
-    return min(shutil.get_terminal_size().columns, 100)
-
-
 def to_article(got):
     data, url = got
-    return parse(data, url, client.CONTENT_ROOT, columns())
+    return parse(data, url, client.CONTENT_ROOT)
 
 
 def page(text):

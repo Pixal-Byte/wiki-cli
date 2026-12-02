@@ -36,7 +36,7 @@ def _internal_path(href, base_url, content_root):
     return path
 
 
-def parse(html_bytes, base_url, content_root, columns=80):
+def parse(html_bytes, base_url, content_root):
     soup = BeautifulSoup(html_bytes, "html.parser")
     for selector in JUNK:
         for el in soup.select(selector):
