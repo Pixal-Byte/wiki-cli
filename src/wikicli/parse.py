@@ -25,12 +25,19 @@ class Link:
     text: str
     path: str  # article path, relative to /content/<book>/
 
+@dataclass
+class InfoRow:
+    label: str | None
+    value: str
+
 
 @dataclass
 class Article:
     title: str
     text: str
     links: list[Link]
+    infobox_title: str | None
+    infobox: list[InfoRow]
 
 
 def _internal_path(href, base_url, content_root):
@@ -45,6 +52,14 @@ def _internal_path(href, base_url, content_root):
         return None
     return path
 
+def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
+    title = None
+    rows = []
+    for tr in box.find_all("tr"):
+        th = tr.find("th")
+        td = tr.find("td")
+        # TO-DO: Clean and Parse data
+    return title, rows
 
 def parse(html_bytes, base_url, content_root):
     soup = BeautifulSoup(html_bytes, "html.parser")
@@ -65,6 +80,13 @@ def parse(html_bytes, base_url, content_root):
             seen[path] = len(links) + 1
             links.append(Link(seen[path], text, path))
         a.append(f"[{seen[path]}]")  # marker right after the link text
+
+    box = soup.select_one("table.infobox")
+    if box is not None:
+        infobox_title, infobox_rows = _parse_infobox(box)
+        box.decompose()
+    else:
+        infobox_title, infobox_rows = None, []
 
     text = pypandoc.convert_text(str(soup), "plain", format="html", extra_args=["--wrap=none"])
     return Article(title, text, links, infobox_title, infobox_rows)
