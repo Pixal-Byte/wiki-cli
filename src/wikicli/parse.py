@@ -20,7 +20,6 @@ JUNK = [
     ".infobox-image"
 ]
 _CLEAN = str.maketrans({
-    "\ufeff": None,
     "\xa0": " "
 })
 
@@ -74,6 +73,7 @@ def _clean_cell(cell: Tag) -> list[str]:
     for sup in cell.find_all("sup"):
         sup.replace_with("^" + sup.get_text())
     text = cell.get_text().translate(_CLEAN)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
     lines = [line.strip() for line in text.split("\n")]
     return [line for line in lines if line]
 
