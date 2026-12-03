@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from urllib.parse import unquote, urldefrag, urljoin
 
 from bs4 import BeautifulSoup
+from bs4 import Tag
 
 # noise in a text reader; trim this list if it eats too much
 JUNK = [
@@ -52,8 +53,16 @@ def _internal_path(href, base_url, content_root):
         return None
     return path
 
-def _clean_cell(cell):
-    pass # TO-DO; clean data
+def _clean_cell(cell: Tag) -> list[str]:
+    for br in cell.find_all("br"):
+        br.replace_with("\n")
+    for el in cell.find_all(["li", "div"]):
+        el.append("\n")
+    for sup in cell.find_all("sup"):
+        sup.replace_with("^" + sup.get_text())
+    text = cell.get_text().replace("\ufeff", "")
+    lines = [line.strip() for line in text.split("\n")]
+    return [line for line in lines if line]
 
 def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
     title = None
