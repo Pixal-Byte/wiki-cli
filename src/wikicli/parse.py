@@ -60,6 +60,8 @@ def _internal_path(href, base_url, content_root):
 def _clean_cell(cell: Tag) -> list[str]:
     for br in cell.find_all("br"):
         br.replace_with("\n")
+    for span in cell.find_all("span"):
+        span.append("\n")
     for el in cell.find_all(["li", "div"]):
         el.append("\n")
     for sup in cell.find_all("sup"):
