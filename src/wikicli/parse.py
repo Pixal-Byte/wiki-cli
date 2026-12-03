@@ -2,7 +2,7 @@
 import pypandoc
 import unicodedata
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import unquote, urldefrag, urljoin
 from enum import Enum, auto
 
@@ -50,8 +50,7 @@ class Article:
     title: str
     text: str
     links: list[Link]
-    infobox_title: str | None
-    infobox: list[InfoRow]
+    infobox: list[InfoRow] = field(default_factory=list)
 
 
 def _internal_path(href, base_url, content_root):
@@ -79,8 +78,7 @@ def _clean_cell(cell: Tag) -> list[str]:
     lines = [line.strip() for line in text.split("\n")]
     return [line for line in lines if line]
 
-def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
-    title = None
+def _parse_infobox(box) -> list[InfoRow]:
     rows = []
     for tr in box.find_all("tr"):
         th = tr.find("th")
@@ -104,7 +102,7 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
         elif td_lines and "infobox-full-data" in (td.get("class") or []):
             row = InfoRow(RowKind.FULL, "", "; ".join(td_lines))
             rows.append(row)
-    return title, rows
+    return rows
 
 def parse(html_bytes, base_url, content_root):
     soup = BeautifulSoup(html_bytes, "html.parser")
@@ -128,10 +126,10 @@ def parse(html_bytes, base_url, content_root):
 
     box = soup.select_one("table.infobox")
     if box is not None:
-        infobox_title, infobox_rows = _parse_infobox(box)
+        infobox_rows = _parse_infobox(box)
         box.decompose()
     else:
-        infobox_title, infobox_rows = None, []
+        infobox_rows = []
 
     text = pypandoc.convert_text(str(soup), "plain", format="html", extra_args=["--wrap=none"])
-    return Article(title, text, links, infobox_title, infobox_rows)
+    return Article(title, text, links, infobox_rows)
