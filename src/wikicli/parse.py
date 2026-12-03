@@ -18,6 +18,10 @@ JUNK = [
     ".geo-nondefault", 
     ".infobox-image"
 ]
+_CLEAN = str.maketrans({
+    "\ufeff": None,
+    "\xa0": " "
+})
 
 
 @dataclass
@@ -60,7 +64,7 @@ def _clean_cell(cell: Tag) -> list[str]:
         el.append("\n")
     for sup in cell.find_all("sup"):
         sup.replace_with("^" + sup.get_text())
-    text = cell.get_text().replace("\ufeff", "")
+    text = cell.get_text().translate(_CLEAN)
     lines = [line.strip() for line in text.split("\n")]
     return [line for line in lines if line]
 
