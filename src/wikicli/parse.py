@@ -77,7 +77,8 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
         th = tr.find("th")
         td = tr.find("td")
         classes = (th.get("class") or []) if th else []
-
+        if not th and not td:
+            continue
         if "infobox-above" in classes:
             pass # title
         elif "infobox-header" in classes:
