@@ -80,7 +80,16 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
         if not th and not td:
             continue
         if "infobox-above" in classes:
-            pass # title
+            if th is not None:
+                try:
+                    cleaned_cell = _clean_cell(th)
+                    title = cleaned_cell[0]
+                    subtitle = cleaned_cell[1]
+                    row = InfoRow(title, subtitle)
+                    rows.append(row)
+                except IndexError:
+                    row = InfoRow(title, "")
+                    rows.append(row)
         elif "infobox-header" in classes:
             pass # section header
         elif "infobox-label" in classes and td:
