@@ -2,6 +2,7 @@
 import pypandoc
 from dataclasses import dataclass
 from urllib.parse import unquote, urldefrag, urljoin
+from enum import Enum, auto
 
 from bs4 import BeautifulSoup
 from bs4 import Tag
@@ -23,6 +24,11 @@ _CLEAN = str.maketrans({
     "\xa0": " "
 })
 
+class RowKind(Enum):
+    TITLE = auto()
+    HEADER = auto()
+    ROW = auto()
+    FULL = auto()
 
 @dataclass
 class Link:
@@ -32,6 +38,7 @@ class Link:
 
 @dataclass
 class InfoRow:
+    kind: RowKind
     label: str | None
     value: str
 
@@ -85,24 +92,24 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
                     cleaned_cell = _clean_cell(th)
                     title = cleaned_cell[0]
                     subtitle = cleaned_cell[1]
-                    row = InfoRow(title, subtitle)
+                    row = InfoRow(RowKind.TITLE,title, subtitle)
                     rows.append(row)
                 except IndexError:
-                    row = InfoRow(title, "")
+                    row = InfoRow(RowKind.TITLE, title, "")
                     rows.append(row)
         elif "infobox-header" in classes:
             cleaned_cell = _clean_cell(th)
-            row = InfoRow(cleaned_cell[0], "")
+            row = InfoRow(RowKind.HEADER, cleaned_cell[0], "")
             rows.append(row)
         elif "infobox-label" in classes and td:
             cleaned_th = _clean_cell(th)
             cleaned_td = _clean_cell(td)
-            row = InfoRow(cleaned_th[0], cleaned_td[0])
+            row = InfoRow(RowKind.ROW, cleaned_th[0], cleaned_td[0])
             rows.append(row)
         elif td and "infobox-full-data" in (td.get("class") or []):
             try:
                 cleaned_cell = _clean_cell(td)
-                row = InfoRow(cleaned_cell[0], cleaned_cell[1])
+                row = InfoRow(RowKind.FULL, cleaned_cell[0], cleaned_cell[1])
                 rows.append(row)
             except IndexError:
                 continue
