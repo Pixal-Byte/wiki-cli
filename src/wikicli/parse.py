@@ -100,8 +100,12 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
             row = InfoRow(cleaned_th[0], cleaned_td[0])
             rows.append(row)
         elif td and "infobox-full-data" in (td.get("class") or []):
-            pass # ful-width text
-        
+            try:
+                cleaned_cell = _clean_cell(td)
+                row = InfoRow(cleaned_cell[0], cleaned_cell[1])
+                rows.append(row)
+            except IndexError:
+                continue
 
     return title, rows
 
