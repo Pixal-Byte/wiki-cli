@@ -52,6 +52,9 @@ def _internal_path(href, base_url, content_root):
         return None
     return path
 
+def _clean_cell(cell):
+    pass # TO-DO; clean data
+
 def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
     title = None
     rows = []
