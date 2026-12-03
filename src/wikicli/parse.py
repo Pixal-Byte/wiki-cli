@@ -1,5 +1,7 @@
 """HTML (from kiwix-serve) -> plain text with numbered links."""
 import pypandoc
+import unicodedata
+
 from dataclasses import dataclass
 from urllib.parse import unquote, urldefrag, urljoin
 from enum import Enum, auto
@@ -16,7 +18,8 @@ JUNK = [
     ".navbox", 
     '[style*="display:none"]', 
     '[style*="display: none"]', 
-    ".geo-nondefault", 
+    ".geo-nondefault",
+    ".geo-multi-punct", 
     ".infobox-image"
 ]
 _CLEAN = str.maketrans({
@@ -66,9 +69,8 @@ def _internal_path(href, base_url, content_root):
 def _clean_cell(cell: Tag) -> list[str]:
     for br in cell.find_all("br"):
         br.replace_with("\n")
-    for span in cell.find_all("span"):
-        span.append("\n")
     for el in cell.find_all(["li", "div"]):
+        el.insert(0, "\n")
         el.append("\n")
     for sup in cell.find_all("sup"):
         sup.replace_with("^" + sup.get_text())
@@ -83,37 +85,25 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
     for tr in box.find_all("tr"):
         th = tr.find("th")
         td = tr.find("td")
+        th_lines = _clean_cell(th) if th else []
+        td_lines = _clean_cell(td) if td else []
         classes = (th.get("class") or []) if th else []
-        if not th and not td:
+        if not th_lines and not td_lines:
             continue
         if "infobox-above" in classes:
-            if th is not None:
-                try:
-                    cleaned_cell = _clean_cell(th)
-                    title = cleaned_cell[0]
-                    subtitle = cleaned_cell[1]
-                    row = InfoRow(RowKind.TITLE,title, subtitle)
-                    rows.append(row)
-                except IndexError:
-                    row = InfoRow(RowKind.TITLE, title, "")
-                    rows.append(row)
+            title = th_lines[0] if th_lines else ""
+            subtitle = " / ".join(th_lines[1:])
+            row = InfoRow(RowKind.TITLE,title, subtitle)
+            rows.append(row)
         elif "infobox-header" in classes:
-            cleaned_cell = _clean_cell(th)
-            row = InfoRow(RowKind.HEADER, cleaned_cell[0], "")
+            row = InfoRow(RowKind.HEADER, " ".join(th_lines[0:]), "")
             rows.append(row)
-        elif "infobox-label" in classes and td:
-            cleaned_th = _clean_cell(th)
-            cleaned_td = _clean_cell(td)
-            row = InfoRow(RowKind.ROW, cleaned_th[0], cleaned_td[0])
+        elif "infobox-label" in classes and td_lines:
+            row = InfoRow(RowKind.ROW, " ".join(th_lines[0:]), "; ".join(td_lines[0:]))
             rows.append(row)
-        elif td and "infobox-full-data" in (td.get("class") or []):
-            try:
-                cleaned_cell = _clean_cell(td)
-                row = InfoRow(RowKind.FULL, cleaned_cell[0], cleaned_cell[1])
-                rows.append(row)
-            except IndexError:
-                continue
-
+        elif td_lines and "infobox-full-data" in (td.get("class") or []):
+            row = InfoRow(RowKind.FULL, "", "; ".join(td_lines))
+            rows.append(row)
     return title, rows
 
 def parse(html_bytes, base_url, content_root):
