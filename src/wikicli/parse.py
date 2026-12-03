@@ -58,7 +58,18 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
     for tr in box.find_all("tr"):
         th = tr.find("th")
         td = tr.find("td")
-        # TO-DO: Clean and Parse data
+        classes = (th.get("class") or []) if th else []
+
+        if "infobox-above" in classes:
+            pass # title
+        elif "infobox-header" in classes:
+            pass # section header
+        elif "infobox-label" in classes and td:
+            pass # normal row
+        elif td and "infobox-full-data" in (td.get("class") or []):
+            pass # ful-width text
+        
+
     return title, rows
 
 def parse(html_bytes, base_url, content_root):
