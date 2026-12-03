@@ -91,7 +91,9 @@ def _parse_infobox(box) -> tuple[str | None, list[InfoRow]]:
                     row = InfoRow(title, "")
                     rows.append(row)
         elif "infobox-header" in classes:
-            pass # section header
+            cleaned_cell = _clean_cell(th)
+            row = InfoRow(cleaned_cell[0], "")
+            rows.append(row)
         elif "infobox-label" in classes and td:
             pass # normal row
         elif td and "infobox-full-data" in (td.get("class") or []):
