@@ -1,11 +1,13 @@
-from rich.panel import Panel
-from rich.layout import Layout
-from rich import print
-from rich.markup import escape
 from rich.box import ASCII2 as boxStyle
+from rich.console import Group
+from rich.layout import Layout
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
 
+# For debug
+from .parse import Article, InfoRow, RowKind
 
-from .parse import Article
 
 class WikiLayout:
     def __init__(self, article: Article) -> None:
