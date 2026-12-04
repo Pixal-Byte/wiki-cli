@@ -1,12 +1,12 @@
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from urllib.error import URLError
 
 from . import client
 from .parse import parse
+
 
 def to_article(got):
     data, url = got
