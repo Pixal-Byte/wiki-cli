@@ -1,13 +1,11 @@
 """HTML (from kiwix-serve) -> plain text with numbered links."""
-import pypandoc
 import unicodedata
-
 from dataclasses import dataclass, field
-from urllib.parse import unquote, urldefrag, urljoin
 from enum import Enum, auto
+from urllib.parse import unquote, urldefrag, urljoin
 
-from bs4 import BeautifulSoup
-from bs4 import Tag
+import pypandoc
+from bs4 import BeautifulSoup, Tag
 
 # noise in a text reader; trim this list if it eats too much
 JUNK = [
