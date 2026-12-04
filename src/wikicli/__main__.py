@@ -4,8 +4,11 @@ import subprocess
 import sys
 from urllib.error import URLError
 
+from rich import print as rprint
+
 from . import client
 from .parse import parse
+from .ui import WikiLayout
 
 
 def to_article(got):
@@ -93,7 +96,9 @@ def main():
         elif args.search:
             browse(to_article(client.search_page(term)))
         else:
-            browse(load(term))
+            article = load(term)
+            UI = WikiLayout(article)
+            rprint(UI.layout)
     except URLError as e:
         sys.exit(f"wiki: can't reach {client.HOST} ({e.reason})")
 
