@@ -5,7 +5,6 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-# For debug
 from .parse import Article, InfoRow, RowKind
 
 
@@ -14,13 +13,14 @@ class WikiLayout:
     # === Render Data ===
         self.article = article
         self.scroll_offset: int = 0
+        self.MAX_INFOBOX_LABEL_WIDTH: int = 20
 
     # === Layouts (Slots for panels) ====
         self.layout = Layout()
         self.article_layout = Layout(ratio=7)
         self.link_panel_slot = Layout(renderable=self._make_link_panel())
         self.article_name_slot = Layout(size=3, renderable=self._make_name_panel())
-        self.article_content_slot = Layout(ratio=4, renderable=self._make_content_panel())
+        self.article_content_slot = Layout(ratio=2, renderable=self._make_content_panel())
         self.article_infobox_layout = Layout()
         self.article_infobox_title = Layout(size=3, renderable=self._make_infobox_title_panel())
         self.article_infobox_slot = Layout(renderable=self._make_infobox_panel())
@@ -37,8 +37,9 @@ class WikiLayout:
         return Panel(Text(self.article.title, justify="center"), box=boxStyle)
 
     def _make_link_panel(self) -> Table:
-        table = Table(box=boxStyle)
-        table.add_column()
+        table = Table(box=boxStyle, expand=True)
+        table.add_column(header="Refrence", ratio=2)
+        table.add_column(header="Ref-num", ratio=1)
         for link in self.article.links:
             prettyfied_link_text = Text(link.text)
             prettyfied_link_number = Text(f"[{link.n}]")
@@ -47,7 +48,7 @@ class WikiLayout:
 
     def _make_content_panel(self) -> Panel:
         text = Text(self.article.text)
-        return Panel(text, box=boxStyle)
+        return Panel(text, box=boxStyle, expand=True)
 
     def _make_infobox_title_panel(self):
         title_row = next((row for row in self.article.infobox if row.kind is RowKind.TITLE), None)
@@ -57,10 +58,13 @@ class WikiLayout:
             Text(title_row.label, justify="center"),
             box=boxStyle,
             title="InfoBox",
-            title_align="left"
+            title_align="left",
+            expand=True
         )
 
     def _make_infobox_panel(self) -> Group:
+        label_w = max((len(r.label or "") for r in self.article.infobox if r.kind is RowKind.ROW), default=0)
+        label_w = min(label_w, self.MAX_INFOBOX_LABEL_WIDTH)
         renderable_list = []
         for infoRow in self.article.infobox:
             if infoRow.kind is RowKind.TITLE:
@@ -78,9 +82,10 @@ class WikiLayout:
                     renderable=Text(
                         text=infoRow.label if infoRow.label else "",
                         justify="center",
-                        style="Bold White"
+                        style="Bold White",
                         ),
-                    box=boxStyle
+                    box=boxStyle,
+                    expand=True
                 )
                 renderable_list.append(panel)
             if infoRow.kind is RowKind.FULL:
@@ -96,8 +101,9 @@ class WikiLayout:
         return Group(*renderable_list)
 
     def _make_table(self) -> Table:
-        table = Table(box=boxStyle)
-        table.add_column()
+        table = Table(box=boxStyle, show_header=False, show_footer=False, expand=True)
+        table.add_column(no_wrap=True, overflow="ellipsis")
+        table.add_column(ratio=1)
         return table
 
     def _add_row_to_table(self, table: Table, infoRow: InfoRow):
