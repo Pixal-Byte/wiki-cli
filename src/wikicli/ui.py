@@ -13,7 +13,7 @@ class WikiLayout:
     # === Render Data ===
         self.article = article
         self.scroll_offset: int = 0
-        self.MAX_INFOBOX_LABEL_WIDTH: int = 20
+        self.MAX_INFOBOX_LABEL_WIDTH: int = 15
 
     # === Layouts (Slots for panels) ====
         self.layout = Layout()
@@ -38,12 +38,12 @@ class WikiLayout:
 
     def _make_link_panel(self) -> Table:
         table = Table(box=boxStyle, expand=True)
-        table.add_column(header="Refrence", ratio=2)
+        table.add_column(header="Refrence", ratio=2, overflow="ellipsis")
         table.add_column(header="Ref-num", ratio=1)
         for link in self.article.links:
             prettyfied_link_text = Text(link.text)
             prettyfied_link_number = Text(f"[{link.n}]")
-            table.add_row(prettyfied_link_text, prettyfied_link_number)
+            table.add_row(prettyfied_link_text, prettyfied_link_number, end_section=True)
         return table
 
     def _make_content_panel(self) -> Panel:
@@ -74,7 +74,7 @@ class WikiLayout:
                     table = renderable_list[-1]
                     self._add_row_to_table(table, infoRow)
                 else:
-                    table = self._make_table()
+                    table = self._make_table(label_w)
                     renderable_list.append(table)
                     self._add_row_to_table(table, infoRow)
             if infoRow.kind is RowKind.HEADER:
@@ -100,14 +100,15 @@ class WikiLayout:
                 renderable_list.append(panel)
         return Group(*renderable_list)
 
-    def _make_table(self) -> Table:
+    def _make_table(self, width: int) -> Table:
         table = Table(box=boxStyle, show_header=False, show_footer=False, expand=True)
-        table.add_column(no_wrap=True, overflow="ellipsis")
+        table.add_column(overflow="ellipsis", width=width)
         table.add_column(ratio=1)
         return table
 
     def _add_row_to_table(self, table: Table, infoRow: InfoRow):
         table.add_row(
             Text(infoRow.label), # type: ignore
-            Text(infoRow.value)
+            Text(infoRow.value),
+            end_section=True
         )
