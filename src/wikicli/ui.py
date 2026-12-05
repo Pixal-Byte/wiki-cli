@@ -34,16 +34,31 @@ class WikiLayout:
 
     # === Builders ===
     def _make_name_panel(self) -> Panel:
-        return Panel(Text(self.article.title, justify="center"), box=boxStyle)
+        return Panel(
+            Text(
+                self.article.title, 
+                justify="center",
+                style="Bold"
+            ), 
+            box=boxStyle,
+            border_style="Bold Yellow")
 
     def _make_link_panel(self) -> Table:
-        table = Table(box=boxStyle, expand=True)
+        table = Table(
+            box=boxStyle, 
+            expand=True,
+            border_style="dim Cyan"
+        )
         table.add_column(header="Refrence", ratio=2, overflow="ellipsis")
         table.add_column(header="Ref-num", ratio=1)
         for link in self.article.links:
             prettyfied_link_text = Text(link.text)
             prettyfied_link_number = Text(f"[{link.n}]")
-            table.add_row(prettyfied_link_text, prettyfied_link_number, end_section=True)
+            table.add_row(
+                prettyfied_link_text, 
+                prettyfied_link_number, 
+                end_section=True,
+            )
         return table
 
     def _make_content_panel(self) -> Panel:
@@ -59,7 +74,8 @@ class WikiLayout:
             box=boxStyle,
             title="InfoBox",
             title_align="left",
-            expand=True
+            expand=True,
+            border_style="Yellow"
         )
 
     def _make_infobox_panel(self) -> Group:
@@ -85,7 +101,8 @@ class WikiLayout:
                         style="Bold White",
                         ),
                     box=boxStyle,
-                    expand=True
+                    expand=True,
+                    border_style="Blue"
                 )
                 renderable_list.append(panel)
             if infoRow.kind is RowKind.FULL:
@@ -95,13 +112,20 @@ class WikiLayout:
                         text="\n".join(values),
                         justify="center",
                     ),
-                    box=boxStyle
+                    box=boxStyle,
+                    border_style="Blue"
                 )
                 renderable_list.append(panel)
         return Group(*renderable_list)
 
     def _make_table(self, width: int) -> Table:
-        table = Table(box=boxStyle, show_header=False, show_footer=False, expand=True)
+        table = Table(
+            box=boxStyle, 
+            show_header=False, 
+            show_footer=False, 
+            expand=True,
+            border_style="Blue"
+            )
         table.add_column(overflow="ellipsis", width=width)
         table.add_column(ratio=1)
         return table
