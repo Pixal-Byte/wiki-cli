@@ -7,6 +7,7 @@ beautifulsoup4==4.15.0
 click==8.5.1
 frozenlist==1.8.0
 idna==3.21
+iniconfig==2.3.1
 Jinja2==3.1.6
 linkify-it-py==2.2.0
 markdown-it-py==4.3.0
@@ -15,15 +16,17 @@ mdit-py-plugins==0.7.0
 mdurl==0.1.2
 msgpack==1.2.4
 multidict==7.2.1
+packaging==26.4
 platformdirs==4.14.9
+pluggy==1.7.0
 propcache==0.5.4
 Pygments==2.21.0
 pypandoc_binary==1.17
+pytest==9.2.0
 rich==15.0.0
 soupsieve==4.1.4
 textual==8.2.8
 textual-dev==1.8.0
 textual-serve==1.1.3
 typing_extensions==4.16.0
--e git+https://github.com/Pixal-Byte/wiki-client.git@4855ed678249fd24bac994360305e2af27f3ddfc#egg=wikicli
 yarl==1.25.1
