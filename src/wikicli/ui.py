@@ -1,18 +1,41 @@
+from collections.abc import Iterator
+
 from rich.box import ASCII2 as boxStyle
-from rich.console import Group
+from rich.console import Console, ConsoleOptions, Group
 from rich.layout import Layout
 from rich.panel import Panel
+from rich.segment import Segment
 from rich.table import Table
 from rich.text import Text
 
 from .parse import Article, InfoRow, RowKind
 
 
+class _ScrollableText:
+    def __init__(self, text: str) -> None:
+        self.text = Text(text)
+        self.scroll_offset = 0
+
+    def __rich_console__(self, console: Console, options: ConsoleOptions) -> Iterator[Segment]:
+        lines = console.render_lines(self.text, options.update(height=None), pad=False)
+        if options.height is None:
+            visible_lines = lines
+        else:
+            max_offset = max(0, len(lines) - options.height)
+            self.scroll_offset = min(self.scroll_offset, max_offset)
+            visible_lines = lines[self.scroll_offset : self.scroll_offset + options.height]
+
+        for index, line in enumerate(visible_lines):
+            yield from line
+            if index < len(visible_lines) - 1:
+                yield Segment.line()
+
+
 class WikiLayout:
     def __init__(self, article: Article) -> None:
     # === Render Data ===
         self.article = article
-        self.scroll_offset: int = 0
+        self._content_view = _ScrollableText(article.text)
         self.MAX_INFOBOX_LABEL_WIDTH: int = 15
 
     # === Layouts (Slots for panels) ====
@@ -62,8 +85,14 @@ class WikiLayout:
         return table
 
     def _make_content_panel(self) -> Panel:
-        text = Text(self.article.text)
-        return Panel(text, box=boxStyle, expand=True)
+        return Panel(self._content_view, box=boxStyle, expand=True)
+
+    @property
+    def scroll_offset(self) -> int:
+        return self._content_view.scroll_offset
+
+    def scroll_content(self, lines: int) -> None:
+        self._content_view.scroll_offset = max(0, self.scroll_offset + lines)
 
     def _make_infobox_title_panel(self):
         title_row = next((row for row in self.article.infobox if row.kind is RowKind.TITLE), None)
