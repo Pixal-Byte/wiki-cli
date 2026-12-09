@@ -13,12 +13,12 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
 
 ## Todos
 
-1. **todo-1-textual-app — Adding Textual app module**
+1. **DONE — todo-1-textual-app — Adding Textual app module**
    - Implement `src/wikicli/app.py` to initialize and compose the Textual app.
    - Reuse existing UI data and define focus and scrolling controls.
    - Keep `src/wikicli/ui.py` unchanged unless implementation requires it.
 
-2. **todo-2-scrollable-references — Adding scrollable panels and references**
+2. **DONE — todo-2-scrollable-references — Adding scrollable panels and references**
    - Make article and infobox content independently scrollable.
    - Update the fixed references panel from markers visible in the article text or infobox rows.
    - Depends on todo-1-textual-app.
