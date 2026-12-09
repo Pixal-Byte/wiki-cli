@@ -1,4 +1,8 @@
 import asyncio
+from io import StringIO
+
+from rich.console import Console
+from textual.widgets import Static
 
 from wikicli.app import WikiApp
 from wikicli.parse import Article, InfoRow, Link, RowKind
@@ -19,6 +23,12 @@ def _article() -> Article:
     )
 
 
+def _references(app: WikiApp) -> str:
+    console = Console(width=100, file=StringIO(), record=True)
+    console.print(app.query_one("#references", Static).content)
+    return console.export_text()
+
+
 def test_textual_app_composes_panels_and_starts_on_article():
     async def run_app():
         app = WikiApp(_article())
@@ -29,6 +39,58 @@ def test_textual_app_composes_panels_and_starts_on_article():
             assert app.query_one("#references")
             assert app.query_one("#infobox-title").content == "Example details"
             assert app.query_one("#infobox")
+
+    asyncio.run(run_app())
+
+
+def test_references_follow_visible_article_and_infobox_rows():
+    async def run_app():
+        article = Article(
+            title="Example",
+            text="[1] article top\n"
+            + "\n".join(f"Article line {line}" for line in range(50))
+            + "\n[3] article bottom",
+            links=[
+                Link(1, "Article top", "Article_top"),
+                Link(2, "Infobox top", "Infobox_top"),
+                Link(3, "Article bottom", "Article_bottom"),
+                Link(4, "Infobox bottom", "Infobox_bottom"),
+            ],
+            infobox=[
+                InfoRow(RowKind.ROW, "First", "[2] infobox top"),
+                *[
+                    InfoRow(RowKind.ROW, f"Label {line}", f"Value {line}")
+                    for line in range(30)
+                ],
+                InfoRow(RowKind.ROW, "Last", "[4] infobox bottom"),
+            ],
+        )
+        app = WikiApp(article)
+        async with app.run_test(size=(100, 18)) as pilot:
+            await pilot.pause()
+            references = _references(app)
+            assert "Article top" in references
+            assert "Infobox top" in references
+            assert "Article bottom" not in references
+            assert "Infobox bottom" not in references
+
+            for _ in range(10):
+                await pilot.press("pagedown")
+            await pilot.pause()
+            references = _references(app)
+            assert "Article top" not in references
+            assert "Infobox top" in references
+            assert "Article bottom" in references
+            assert "Infobox bottom" not in references
+
+            await pilot.press("tab")
+            for _ in range(10):
+                await pilot.press("pagedown")
+            await pilot.pause()
+            references = _references(app)
+            assert "Article bottom" in references
+            assert "Infobox top" not in references
+            assert "Infobox bottom" in references
 
     asyncio.run(run_app())
 
