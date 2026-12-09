@@ -13,10 +13,27 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
 
 ## Todos
 
-1. Add a Textual app module to configure and initialize the app, compose the existing UI panels, and define focus and scrolling controls.
-2. Make article and infobox content independently scrollable; update the fixed references panel from markers visible in both viewports.
-3. Wire the default CLI path to launch Textual only for interactive terminals and preserve the current non-TTY rendering; keep list/search modes untouched.
-4. Add focused tests for scrolling, visible references, and CLI dispatch; run the focused and full existing test suites plus compile checks.
+1. **todo-1-textual-app — Adding Textual app module**
+   - Implement `src/wikicli/app.py` to initialize and compose the Textual app.
+   - Reuse existing UI data and define focus and scrolling controls.
+   - Keep `src/wikicli/ui.py` unchanged unless implementation requires it.
+
+2. **todo-2-scrollable-references — Adding scrollable panels and references**
+   - Make article and infobox content independently scrollable.
+   - Update the fixed references panel from markers visible in the article text or infobox rows.
+   - Depends on todo-1-textual-app.
+
+3. **todo-3-cli-textual-dispatch — Wiring interactive CLI dispatch**
+   - Launch Textual for the default article command only in interactive terminals.
+   - Preserve Rich rendering for non-TTY output.
+   - Leave `--list` and `--search` behavior unchanged.
+   - Depends on todo-1-textual-app.
+
+4. **todo-4-textual-tests — Adding and running focused validation**
+   - Add focused tests for scrolling, visible references, and CLI dispatch.
+   - Run the focused and full existing pytest suites where practical.
+   - Run compile checks.
+   - Depends on todo-2-scrollable-references and todo-3-cli-textual-dispatch.
 
 ## Notes
 
