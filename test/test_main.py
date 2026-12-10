@@ -78,3 +78,70 @@ def test_main_search_mode_browses_search_result(monkeypatch):
     cli.main()
 
     assert seen[0].text == "result"
+
+
+def test_main_launches_textual_for_interactive_default_mode(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    monkeypatch.setattr(cli, "load", lambda term: "article")
+    monkeypatch.setattr(
+        cli.sys,
+        "stdin",
+        SimpleNamespace(isatty=lambda: True),
+    )
+    monkeypatch.setattr(
+        cli.sys,
+        "stdout",
+        SimpleNamespace(isatty=lambda: True),
+    )
+    calls = []
+
+    class FakeApp:
+        def __init__(self, article):
+            calls.append(("init", article))
+
+        def run(self):
+            calls.append(("run",))
+
+    monkeypatch.setattr(cli, "WikiApp", FakeApp)
+    monkeypatch.setattr(
+        cli,
+        "WikiLayout",
+        lambda article: pytest.fail("Rich layout used in interactive mode"),
+    )
+
+    cli.main()
+
+    assert calls == [("init", "article"), ("run",)]
+
+
+def test_main_keeps_rich_fallback_for_noninteractive_default_mode(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    monkeypatch.setattr(cli, "load", lambda term: "article")
+    monkeypatch.setattr(
+        cli.sys,
+        "stdin",
+        SimpleNamespace(isatty=lambda: True),
+    )
+    monkeypatch.setattr(
+        cli.sys,
+        "stdout",
+        SimpleNamespace(isatty=lambda: False),
+    )
+    layouts = []
+    printed = []
+    monkeypatch.setattr(
+        cli,
+        "WikiLayout",
+        lambda article: layouts.append(article) or SimpleNamespace(layout="rich layout"),
+    )
+    monkeypatch.setattr(cli, "rprint", printed.append)
+    monkeypatch.setattr(
+        cli,
+        "WikiApp",
+        lambda article: pytest.fail("Textual app used in noninteractive mode"),
+    )
+
+    cli.main()
+
+    assert layouts == ["article"]
+    assert printed == ["rich layout"]
