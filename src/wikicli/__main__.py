@@ -7,6 +7,11 @@ from urllib.error import URLError
 from rich import print as rprint
 
 from . import client
+
+try:
+    from .app import WikiApp
+except ImportError:
+    print("WARN: Textual is unavailable or disabled.")
 from .parse import parse
 from .ui import WikiLayout
 
@@ -97,8 +102,11 @@ def main():
             browse(to_article(client.search_page(term)))
         else:
             article = load(term)
-            UI = WikiLayout(article)
-            rprint(UI.layout)
+            if sys.stdin.isatty() and sys.stdout.isatty():
+                WikiApp(article).run()
+            else: # To-do #4
+                layout = WikiLayout(article)
+                rprint(layout.layout)
     except URLError as e:
         sys.exit(f"wiki: can't reach {client.HOST} ({e.reason})")
 
