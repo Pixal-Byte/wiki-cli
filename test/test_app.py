@@ -2,7 +2,7 @@ import asyncio
 from io import StringIO
 
 from rich.console import Console
-from textual.widgets import Static
+from textual.widgets import OptionList, Static
 
 from wikicli.app import WikiApp
 from wikicli.parse import Article, InfoRow, Link, RowKind
@@ -25,7 +25,8 @@ def _article() -> Article:
 
 def _references(app: WikiApp) -> str:
     console = Console(width=100, file=StringIO(), record=True)
-    console.print(app.query_one("#references", Static).content)
+    for option in app.query_one("#references", OptionList).options:
+        console.print(option.prompt)
     return console.export_text()
 
 
@@ -36,7 +37,7 @@ def test_textual_app_composes_panels_and_starts_on_article():
             await pilot.pause()
             assert app.focused.id == "article"
             assert app.query_one("#title").content == "Example"
-            assert app.query_one("#references")
+            assert app.query_one("#references", OptionList)
             assert app.query_one("#infobox-title").content == "Example details"
             assert app.query_one("#infobox")
 
@@ -111,6 +112,75 @@ def test_textual_app_switches_focus_and_scrolls_focused_viewport():
             assert infobox.scroll_y > 0
 
             await pilot.press("tab")
+            assert app.focused.id == "references"
+            await pilot.press("tab")
             assert app.focused.id == "article"
+
+    asyncio.run(run_app())
+
+
+def test_textual_app_opens_selected_reference_and_goes_back():
+    async def run_app():
+        article = Article(
+            "Example",
+            "[1] first article\n[2] second article",
+            [
+                Link(1, "First article", "First_article"),
+                Link(2, "Second article", "Second_article"),
+            ],
+        )
+        linked_article = Article("Second article", "linked content", [])
+        loaded_paths = []
+        app = WikiApp(
+            article,
+            lambda path: loaded_paths.append(path) or linked_article,
+        )
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("tab")
+            await pilot.press("tab")
+            assert app.focused.id == "references"
+            await pilot.press("down")
+            await pilot.press("enter")
+            await pilot.pause(0.1)
+            assert app.query_one("#title", Static).content == "Second article"
+            assert loaded_paths == ["Second_article"]
+
+            await pilot.press("b")
+            await pilot.pause()
+            assert app.query_one("#title", Static).content == "Example"
+
+    asyncio.run(run_app())
+
+
+def test_textual_app_reports_link_load_failure_without_leaving_article(monkeypatch):
+    async def run_app():
+        from urllib.error import URLError
+
+        article = Article(
+            "Example",
+            "[1] unavailable article",
+            [Link(1, "Unavailable article", "Unavailable_article")],
+        )
+        notifications = []
+
+        def fail_to_load(_path):
+            raise URLError("offline")
+
+        app = WikiApp(article, fail_to_load)
+        monkeypatch.setattr(
+            app,
+            "notify",
+            lambda message, **_kwargs: notifications.append(message),
+        )
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("tab")
+            await pilot.press("tab")
+            await pilot.press("enter")
+            await pilot.pause(0.1)
+            assert app.query_one("#title", Static).content == "Example"
+            assert not app.query_one("#references", OptionList).disabled
+            assert any("Could not load linked article" in item for item in notifications)
 
     asyncio.run(run_app())

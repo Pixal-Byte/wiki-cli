@@ -1,18 +1,25 @@
 import re
 from collections.abc import Callable
 from typing import ClassVar
+from urllib.error import URLError
 
-from rich.box import ASCII2
 from rich.console import Console
-from rich.table import Table
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import Resize
-from textual.widgets import Static
+from textual.message import Message
+from textual import work
+from textual.widgets import OptionList, Static
 
-from .parse import Article, RowKind
+from .parse import Article, Link, RowKind
+
+
+class ArticleLoaded(Message):
+    def __init__(self, article: Article) -> None:
+        super().__init__()
+        self.article = article
 
 
 class ReferenceViewport(VerticalScroll):
@@ -38,6 +45,8 @@ class WikiApp(App[None]):
         Binding("pageup", "page_up", show=False),
         Binding("pagedown", "page_down", show=False),
         Binding("tab", "switch_content_focus", show=False, priority=True),
+        Binding("b", "go_back", show=False),
+        Binding("backspace", "go_back", show=False),
     ]
 
     CSS = """
@@ -90,16 +99,23 @@ class WikiApp(App[None]):
     }
     """
 
-    def __init__(self, article: Article) -> None:
+    def __init__(
+        self,
+        article: Article,
+        load_article: Callable[[str], Article] | None = None,
+    ) -> None:
         super().__init__()
         self.article = article
+        self.load_article = load_article
+        self._history: list[Article] = []
+        self._visible_links: list[Link] = []
         self._rendered_lines: dict[tuple[str, int], tuple[str, ...]] = {}
         self._marker_pattern = re.compile(r"\[(\d+)\]")
 
     def compose(self) -> ComposeResult:
         yield Static(self.article.title, id="title")
         with Horizontal(id="body"):
-            yield Static(self._make_references(set()), id="references")
+            yield OptionList(id="references")
             with Vertical(id="content"), Horizontal(id="main-content"):
                 with ReferenceViewport(
                     id="article",
@@ -123,10 +139,13 @@ class WikiApp(App[None]):
         self.call_after_refresh(self._update_visible_references)
 
     def action_switch_content_focus(self) -> None:
-        if self.focused is not None and self.focused.id == "article":
-            self.query_one("#infobox", VerticalScroll).focus()
-        else:
-            self.query_one("#article", VerticalScroll).focus()
+        focus_order = ("article", "infobox", "references")
+        focused_id = self.focused.id if self.focused is not None else None
+        try:
+            next_index = (focus_order.index(focused_id) + 1) % len(focus_order)
+        except ValueError:
+            next_index = 0
+        self.query_one(f"#{focus_order[next_index]}").focus()
 
     def action_scroll_up(self) -> None:
         self._scroll_focused(-1)
@@ -153,9 +172,32 @@ class WikiApp(App[None]):
 
     def _update_visible_references(self) -> None:
         visible_numbers = self._visible_link_numbers()
-        self.query_one("#references", Static).update(
-            self._make_references(visible_numbers)
-        )
+        reference_list = self.query_one("#references", OptionList)
+        selected_link = None
+        if reference_list.highlighted is not None:
+            highlighted = reference_list.highlighted
+            if 0 <= highlighted < len(self._visible_links):
+                selected_link = self._visible_links[highlighted]
+
+        self._visible_links = [
+            link for link in self.article.links if link.n in visible_numbers
+        ]
+        reference_list.clear_options()
+        for link in self._visible_links:
+            reference_list.add_option(Text(f"{link.text} [{link.n}]"))
+
+        if self._visible_links:
+            selected_index = next(
+                (
+                    index
+                    for index, link in enumerate(self._visible_links)
+                    if selected_link is not None and link.n == selected_link.n
+                ),
+                0,
+            )
+            reference_list.highlighted = selected_index
+        else:
+            reference_list.highlighted = None
 
     def _visible_link_numbers(self) -> set[int]:
         visible_numbers = set()
@@ -197,14 +239,57 @@ class WikiApp(App[None]):
             )
         return self._rendered_lines[cache_key]
 
-    def _make_references(self, visible_numbers: set[int]) -> Table:
-        table = Table(box=ASCII2, expand=True)
-        table.add_column("Reference", ratio=2, overflow="ellipsis")
-        table.add_column("Ref-num", ratio=1)
-        for link in self.article.links:
-            if link.n in visible_numbers:
-                table.add_row(Text(link.text), Text(f"[{link.n}]"))
-        return table
+    def on_option_list_option_selected(
+        self, event: OptionList.OptionSelected
+    ) -> None:
+        if event.option_list.id != "references":
+            return
+        if event.option_index >= len(self._visible_links):
+            return
+        if self.load_article is None:
+            self.notify("Link navigation is unavailable.", severity="error")
+            return
+        event.option_list.disabled = True
+        self._load_link(self._visible_links[event.option_index].path)
+
+    @work(thread=True)
+    def _load_link(self, path: str) -> None:
+        if self.load_article is None:
+            return
+        try:
+            article = self.load_article(path)
+        except URLError as error:
+            self.call_from_thread(self._show_load_error, str(error))
+        else:
+            self.call_from_thread(self.post_message, ArticleLoaded(article))
+        finally:
+            self.call_from_thread(self._set_references_enabled, True)
+
+    def _show_load_error(self, error: str) -> None:
+        self.notify(f"Could not load linked article: {error}", severity="error")
+
+    def _set_references_enabled(self, enabled: bool) -> None:
+        self.query_one("#references", OptionList).disabled = not enabled
+
+    async def on_article_loaded(self, message: ArticleLoaded) -> None:
+        self._history.append(self.article)
+        await self._show_article(message.article)
+
+    async def action_go_back(self) -> None:
+        if self._history:
+            await self._show_article(self._history.pop())
+
+    async def _show_article(self, article: Article) -> None:
+        self.article = article
+        self._rendered_lines.clear()
+        self.query_one("#title", Static).update(article.title)
+        self.query_one("#article-text", Static).update(article.text)
+        self.query_one("#infobox-title", Static).update(self._infobox_title())
+        infobox = self.query_one("#infobox", VerticalScroll)
+        await infobox.remove_children()
+        await infobox.mount_all(self._make_infobox_widgets())
+        self.query_one("#article", VerticalScroll).focus()
+        self.call_after_refresh(self._update_visible_references)
 
     def _infobox_title(self) -> str:
         title_row = next(
