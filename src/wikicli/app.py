@@ -71,7 +71,7 @@ class WikiApp(App[None]):
 
     #article {
         width: 60%;
-        border: solid green;
+        border: solid white;
     }
 
     #infobox-container {
@@ -80,13 +80,13 @@ class WikiApp(App[None]):
 
     #infobox-title {
         height: 3;
-        border: solid yellow;
+        border: solid gray;
         content-align: center middle;
     }
 
     #infobox {
         height: 1fr;
-        border: solid blue;
+        border: solid cyan;
     }
     """
 
