@@ -31,7 +31,7 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
    - Leave `--list` and `--search` behavior unchanged.
    - Depends on todo-1-textual-app.
 
-4. **rich-live-fallback — Adding Rich.Live and plain-text fallbacks**
+4. **DONE — rich-live-fallback — Adding Rich.Live and plain-text fallbacks**
    - Add a repeatable Rich.Live TTY renderer for Textual-unavailable and recognized terminal-startup failures.
    - Keep title and references fixed; scrolling either content pane moves both proportionally through their respective scrollable ranges so both ends coincide, with references filtered to visible markers from both panes.
    - Support TTY keyboard scrolling without adding dependencies.
