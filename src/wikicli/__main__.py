@@ -10,7 +10,7 @@ try:
     from .app import WikiApp
 except ImportError:
     WikiApp = None
-from .live import run_live
+from .live import LiveTerminalError, run_live
 from .parse import RowKind, parse
 
 TERMINAL_ERRORS = (OSError, UnicodeError)
@@ -158,7 +158,7 @@ def main():
 
             try:
                 run_live(article, lambda path: to_article(client.fetch(path)), choose)
-            except TERMINAL_ERRORS as error:
+            except LiveTerminalError as error:
                 print(
                     f"WARN: Rich.Live could not render ({error}); using plain text.",
                     file=sys.stderr,

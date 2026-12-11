@@ -15,6 +15,12 @@ from rich.text import Text
 
 from .parse import Article, Link, RowKind
 
+_TERMINAL_ERRORS = (OSError, UnicodeError)
+
+
+class LiveTerminalError(Exception):
+    pass
+
 
 class _ScrollableText:
     def __init__(self, text: str) -> None:
@@ -155,7 +161,33 @@ def run_live(
     current = article
     while True:
         view = _LiveArticle(current)
-        action = ""
+        action = _show_live(view)
+        if action == "quit":
+            return
+
+        if action == "back":
+            if history:
+                current = history.pop()
+            continue
+
+        try:
+            answer = input("link number or text (blank = quit): ").strip()
+        except EOFError:
+            return
+        except _TERMINAL_ERRORS as error:
+            raise LiveTerminalError(str(error)) from error
+        if not answer or answer == "q":
+            return
+        path = choose_link(answer, current.links)
+        if path:
+            history.append(current)
+            current = load_article(path)
+        else:
+            print(f"No link matched {answer!r}.", file=sys.stderr)
+
+
+def _show_live(view: _LiveArticle) -> str:
+    try:
         with Live(view.layout, screen=True, auto_refresh=False) as live:
             live.refresh()
             view.update_references()
@@ -168,29 +200,11 @@ def run_live(
                     live.refresh()
                     view.update_references()
                     live.refresh()
-                elif key in ("f",):
-                    action = "follow"
-                    break
+                elif key == "f":
+                    return "follow"
                 elif key == "b":
-                    action = "back"
-                    break
+                    return "back"
                 elif key in ("q", "enter"):
-                    return
-
-        if action == "back":
-            if history:
-                current = history.pop()
-            continue
-
-        try:
-            answer = input("link number or text (blank = quit): ").strip()
-        except EOFError:
-            return
-        if not answer or answer == "q":
-            return
-        path = choose_link(answer, current.links)
-        if path:
-            history.append(current)
-            current = load_article(path)
-        else:
-            print(f"No link matched {answer!r}.", file=sys.stderr)
+                    return "quit"
+    except _TERMINAL_ERRORS as error:
+        raise LiveTerminalError(str(error)) from error

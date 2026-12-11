@@ -222,7 +222,9 @@ def test_main_degrades_to_plain_text_after_rich_live_failure(monkeypatch, capsys
     monkeypatch.setattr(
         cli,
         "run_live",
-        lambda *args: (_ for _ in ()).throw(OSError("render failure")),
+        lambda *args: (_ for _ in ()).throw(
+            cli.LiveTerminalError("render failure")
+        ),
     )
     inputs = iter([""])
     monkeypatch.setattr("builtins.input", lambda prompt: next(inputs))

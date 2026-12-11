@@ -1,5 +1,7 @@
 from io import StringIO
+from urllib.error import URLError
 
+import pytest
 from rich.console import Console
 
 from wikicli import live
@@ -156,3 +158,54 @@ def test_live_link_follow_and_back_restore_article_model(monkeypatch):
     )
 
     assert [article.title for article in displayed] == ["First", "Second", "First"]
+
+
+def test_live_article_loading_errors_are_not_terminal_fallbacks(monkeypatch):
+    article = Article("First", "first text", [Link(1, "Second", "second")], [])
+    keys = iter(["f"])
+
+    class FakeLive:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def refresh(self):
+            pass
+
+    monkeypatch.setattr(live, "Live", FakeLive)
+    monkeypatch.setattr(live, "_read_key", lambda: next(keys))
+    monkeypatch.setattr("builtins.input", lambda prompt: "1")
+
+    with pytest.raises(URLError, match="network unavailable"):
+        live.run_live(
+            article,
+            lambda path: (_ for _ in ()).throw(URLError("network unavailable")),
+            lambda answer, links: links[0].path,
+        )
+
+
+def test_live_terminal_failures_are_wrapped_for_cli_fallback(monkeypatch):
+    article = Article("Example", "article text", [], [])
+
+    class BrokenLive:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def refresh(self):
+            raise OSError("no terminal")
+
+    monkeypatch.setattr(live, "Live", BrokenLive)
+
+    with pytest.raises(live.LiveTerminalError, match="no terminal"):
+        live.run_live(article, lambda path: article, lambda answer, links: None)
