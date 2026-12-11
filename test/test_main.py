@@ -4,7 +4,25 @@ from types import SimpleNamespace
 import pytest
 
 from wikicli import __main__ as cli
-from wikicli.parse import Link
+from wikicli.parse import Article, InfoRow, Link, RowKind
+
+
+def _set_tty(monkeypatch, *, stdin, stdout):
+    output = sys.stdout
+    monkeypatch.setattr(
+        cli.sys,
+        "stdin",
+        SimpleNamespace(isatty=lambda: stdin),
+    )
+    monkeypatch.setattr(
+        cli.sys,
+        "stdout",
+        SimpleNamespace(
+            isatty=lambda: stdout,
+            write=output.write,
+            flush=output.flush,
+        ),
+    )
 
 
 def test_choose_accepts_number_and_unique_text_match(capsys):
@@ -105,8 +123,8 @@ def test_main_launches_textual_for_interactive_default_mode(monkeypatch):
     monkeypatch.setattr(cli, "WikiApp", FakeApp)
     monkeypatch.setattr(
         cli,
-        "WikiLayout",
-        lambda article: pytest.fail("Rich layout used in interactive mode"),
+        "run_live",
+        lambda *args: pytest.fail("Rich.Live used before Textual"),
     )
 
     cli.main()
@@ -114,34 +132,103 @@ def test_main_launches_textual_for_interactive_default_mode(monkeypatch):
     assert calls == [("init", "article"), ("run",)]
 
 
-def test_main_keeps_rich_fallback_for_noninteractive_default_mode(monkeypatch):
+def test_main_uses_plain_text_for_noninteractive_default_mode(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
-    monkeypatch.setattr(cli, "load", lambda term: "article")
-    monkeypatch.setattr(
-        cli.sys,
-        "stdin",
-        SimpleNamespace(isatty=lambda: True),
+    article = Article(
+        "Example",
+        "article text",
+        [],
+        [
+            InfoRow(RowKind.TITLE, "Infobox title", ""),
+            InfoRow(RowKind.ROW, "Label", "Value"),
+        ],
     )
-    monkeypatch.setattr(
-        cli.sys,
-        "stdout",
-        SimpleNamespace(isatty=lambda: False),
-    )
-    layouts = []
-    printed = []
-    monkeypatch.setattr(
-        cli,
-        "WikiLayout",
-        lambda article: layouts.append(article) or SimpleNamespace(layout="rich layout"),
-    )
-    monkeypatch.setattr(cli, "rprint", printed.append)
+    monkeypatch.setattr(cli, "load", lambda term: article)
+    _set_tty(monkeypatch, stdin=False, stdout=False)
     monkeypatch.setattr(
         cli,
         "WikiApp",
         lambda article: pytest.fail("Textual app used in noninteractive mode"),
     )
+    monkeypatch.setattr(
+        cli,
+        "run_live",
+        lambda *args: pytest.fail("Rich.Live used in noninteractive mode"),
+    )
 
     cli.main()
 
-    assert layouts == ["article"]
-    assert printed == ["rich layout"]
+    assert capsys.readouterr().out == "Infobox title\nLabel: Value\n\narticle text\n"
+
+
+def test_main_falls_back_to_rich_live_when_textual_is_unavailable(
+    monkeypatch, capsys
+):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    monkeypatch.setattr(cli, "load", lambda term: "article")
+    _set_tty(monkeypatch, stdin=True, stdout=True)
+    monkeypatch.setattr(cli, "WikiApp", None)
+    calls = []
+    monkeypatch.setattr(cli, "run_live", lambda *args: calls.append(args))
+
+    cli.main()
+
+    assert calls[0][0] == "article"
+    assert "Textual is unavailable" in capsys.readouterr().err
+
+
+def test_main_falls_back_on_recognized_textual_startup_failure(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    monkeypatch.setattr(cli, "load", lambda term: "article")
+    _set_tty(monkeypatch, stdin=True, stdout=True)
+    monkeypatch.setattr(
+        cli,
+        "WikiApp",
+        lambda article: SimpleNamespace(
+            run=lambda: (_ for _ in ()).throw(OSError("no terminal"))
+        ),
+    )
+    calls = []
+    monkeypatch.setattr(cli, "run_live", lambda *args: calls.append(args))
+
+    cli.main()
+
+    assert calls[0][0] == "article"
+    assert "no terminal" in capsys.readouterr().err
+
+
+def test_main_propagates_unexpected_textual_startup_failure(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    monkeypatch.setattr(cli, "load", lambda term: "article")
+    _set_tty(monkeypatch, stdin=True, stdout=True)
+    monkeypatch.setattr(
+        cli,
+        "WikiApp",
+        lambda article: SimpleNamespace(
+            run=lambda: (_ for _ in ()).throw(ValueError("application bug"))
+        ),
+    )
+
+    with pytest.raises(ValueError, match="application bug"):
+        cli.main()
+
+
+def test_main_degrades_to_plain_text_after_rich_live_failure(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    article = Article("Example", "article text", [], [])
+    monkeypatch.setattr(cli, "load", lambda term: article)
+    _set_tty(monkeypatch, stdin=True, stdout=True)
+    monkeypatch.setattr(cli, "WikiApp", None)
+    monkeypatch.setattr(
+        cli,
+        "run_live",
+        lambda *args: (_ for _ in ()).throw(OSError("render failure")),
+    )
+    inputs = iter([""])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(inputs))
+
+    cli.main()
+
+    output = capsys.readouterr()
+    assert output.out == "article text\n"
+    assert "render failure" in output.err

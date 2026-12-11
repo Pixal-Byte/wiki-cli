@@ -4,16 +4,14 @@ import subprocess
 import sys
 from urllib.error import URLError
 
-from rich import print as rprint
-
 from . import client
 
 try:
     from .app import WikiApp
 except ImportError:
-    print("WARN: Textual is unavailable or disabled.")
-from .parse import parse
-from .ui import WikiLayout
+    WikiApp = None
+from .live import run_live
+from .parse import RowKind, parse
 
 
 def to_article(got):
@@ -66,6 +64,41 @@ def choose(answer, links):
     return None
 
 
+def plain_text(article):
+    infobox = []
+    for row in article.infobox:
+        if row.kind is RowKind.TITLE:
+            infobox.extend(value for value in (row.label, row.value) if value)
+        elif row.kind is RowKind.HEADER:
+            if row.label:
+                infobox.append(row.label)
+        elif row.kind is RowKind.ROW:
+            infobox.append(f"{row.label or ''}: {row.value}")
+        elif row.kind is RowKind.FULL:
+            infobox.extend(value for value in row.value.split("; ") if value)
+    sections = ["\n".join(infobox), article.text]
+    return "\n\n".join(section for section in sections if section)
+
+
+def browse_plain(article):
+    history = []
+    while True:
+        print(plain_text(article))
+        answer = input("link number or text (b = back, enter = quit): ").strip()
+        if not answer or answer == "q":
+            return
+        if answer == "b":
+            if history:
+                article = history.pop()
+            continue
+        path = choose(answer, article.links)
+        if path:
+            history.append(article)
+            article = to_article(client.fetch(path))
+        elif answer:
+            print(f"No link matched {answer!r}.", file=sys.stderr)
+
+
 def browse(article):
     history = []
     while True:
@@ -102,11 +135,30 @@ def main():
             browse(to_article(client.search_page(term)))
         else:
             article = load(term)
-            if sys.stdin.isatty() and sys.stdout.isatty():
-                WikiApp(article).run()
-            else: # To-do #4
-                layout = WikiLayout(article)
-                rprint(layout.layout)
+            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+                print(plain_text(article))
+                return
+
+            if WikiApp is None:
+                print("WARN: Textual is unavailable; trying Rich.Live.", file=sys.stderr)
+            else:
+                try:
+                    WikiApp(article).run()
+                    return
+                except (OSError, UnicodeError) as error:
+                    print(
+                        f"WARN: Textual could not start ({error}); trying Rich.Live.",
+                        file=sys.stderr,
+                    )
+
+            try:
+                run_live(article, lambda path: to_article(client.fetch(path)), choose)
+            except (OSError, UnicodeError) as error:
+                print(
+                    f"WARN: Rich.Live could not render ({error}); using plain text.",
+                    file=sys.stderr,
+                )
+                browse_plain(article)
     except URLError as e:
         sys.exit(f"wiki: can't reach {client.HOST} ({e.reason})")
 
