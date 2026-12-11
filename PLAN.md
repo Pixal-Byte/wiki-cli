@@ -44,7 +44,7 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
    - Fix the unavailable-Textual path: the current import guard prints a warning but leaves the TTY dispatch attempting to use an undefined `WikiApp`.
    - Depends on todo-1-textual-app and todo-2-scrollable-references.
 
-5. **todo-5-textual-tests — Adding and running focused validation**
+5. **DONE — todo-5-textual-tests — Adding and running focused validation**
    - Add focused tests for scrolling, visible references, CLI dispatch, Textual import/startup fallback and propagation of unexpected errors, proportional Rich.Live scroll synchronization, and plain-text output/navigation in interactive and non-interactive modes.
    - Run the focused and full existing pytest suites where practical.
    - Run compile checks.
