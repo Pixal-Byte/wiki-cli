@@ -232,3 +232,33 @@ def test_main_degrades_to_plain_text_after_rich_live_failure(monkeypatch, capsys
     output = capsys.readouterr()
     assert output.out == "article text\n"
     assert "render failure" in output.err
+
+
+def test_plain_fallback_supports_link_follow_and_back(monkeypatch, capsys):
+    first = Article("First", "first text", [Link(1, "Second", "second")], [])
+    second = Article("Second", "second text", [], [])
+    monkeypatch.setattr(cli.client, "fetch", lambda path: path)
+    monkeypatch.setattr(cli, "to_article", lambda result: second)
+    answers = iter(["1", "b", ""])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+
+    cli.browse_plain(first)
+
+    output = capsys.readouterr().out
+    assert output.count("first text") == 2
+    assert output.count("second text") == 1
+
+
+def test_main_propagates_unexpected_rich_live_failure(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    monkeypatch.setattr(cli, "load", lambda term: "article")
+    _set_tty(monkeypatch, stdin=True, stdout=True)
+    monkeypatch.setattr(cli, "WikiApp", None)
+    monkeypatch.setattr(
+        cli,
+        "run_live",
+        lambda *args: (_ for _ in ()).throw(ValueError("renderer bug")),
+    )
+
+    with pytest.raises(ValueError, match="renderer bug"):
+        cli.main()

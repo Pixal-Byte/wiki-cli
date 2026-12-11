@@ -13,6 +13,8 @@ except ImportError:
 from .live import run_live
 from .parse import RowKind, parse
 
+TERMINAL_ERRORS = (OSError, UnicodeError)
+
 
 def to_article(got):
     data, url = got
@@ -84,7 +86,10 @@ def browse_plain(article):
     history = []
     while True:
         print(plain_text(article))
-        answer = input("link number or text (b = back, enter = quit): ").strip()
+        try:
+            answer = input("link number or text (b = back, enter = quit): ").strip()
+        except EOFError:
+            return
         if not answer or answer == "q":
             return
         if answer == "b":
@@ -145,7 +150,7 @@ def main():
                 try:
                     WikiApp(article).run()
                     return
-                except (OSError, UnicodeError) as error:
+                except TERMINAL_ERRORS as error:
                     print(
                         f"WARN: Textual could not start ({error}); trying Rich.Live.",
                         file=sys.stderr,
@@ -153,7 +158,7 @@ def main():
 
             try:
                 run_live(article, lambda path: to_article(client.fetch(path)), choose)
-            except (OSError, UnicodeError) as error:
+            except TERMINAL_ERRORS as error:
                 print(
                     f"WARN: Rich.Live could not render ({error}); using plain text.",
                     file=sys.stderr,

@@ -2,6 +2,7 @@ from io import StringIO
 
 from rich.console import Console
 
+from wikicli import live
 from wikicli.live import _LiveArticle
 from wikicli.parse import Article, InfoRow, Link, RowKind
 
@@ -87,3 +88,71 @@ def test_live_scroll_handles_empty_and_short_content():
     assert view.article_view.max_offset == 0
     assert view.infobox_view.max_offset == 0
     assert view.article_view.position == view.infobox_view.position == 0
+
+
+def test_live_keyboard_controls_scroll_and_quit(monkeypatch):
+    article = Article("Example", "article text", [], [])
+    scrolls = []
+    keys = iter(["up", "down", "pageup", "pagedown", "q"])
+
+    class FakeLive:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def refresh(self):
+            pass
+
+    monkeypatch.setattr(live, "Live", FakeLive)
+    monkeypatch.setattr(live, "_read_key", lambda: next(keys))
+    monkeypatch.setattr(live._LiveArticle, "scroll", lambda self, n: scrolls.append(n))
+    monkeypatch.setattr(live._LiveArticle, "page_size", lambda self: 7)
+
+    live.run_live(article, lambda path: article, lambda answer, links: None)
+
+    assert scrolls == [-1, 1, -7, 7]
+
+
+def test_live_link_follow_and_back_restore_article_model(monkeypatch):
+    first = Article("First", "first text", [Link(1, "Second", "second")], [])
+    second = Article("Second", "second text", [], [])
+    keys = iter(["f", "b", "q"])
+    inputs = iter(["1"])
+    displayed = []
+
+    class FakeLive:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def refresh(self):
+            pass
+
+    create_view = live._LiveArticle
+
+    def track_article(article):
+        displayed.append(article)
+        return create_view(article)
+
+    monkeypatch.setattr(live, "Live", FakeLive)
+    monkeypatch.setattr(live, "_read_key", lambda: next(keys))
+    monkeypatch.setattr(live, "_LiveArticle", track_article)
+    monkeypatch.setattr("builtins.input", lambda prompt: next(inputs))
+
+    live.run_live(
+        first,
+        lambda path: second,
+        lambda answer, links: links[0].path if answer == "1" else None,
+    )
+
+    assert [article.title for article in displayed] == ["First", "Second", "First"]

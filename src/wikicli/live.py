@@ -28,7 +28,9 @@ class _ScrollableText:
         self, console: Console, options: ConsoleOptions
     ) -> Iterator[Segment]:
         lines = console.render_lines(self.text, options.update(height=None), pad=False)
-        self.viewport_height = options.height or len(lines)
+        self.viewport_height = (
+            options.height if options.height is not None else len(lines)
+        )
         self.max_offset = max(0, len(lines) - self.viewport_height)
         offset = round(self.position * self.max_offset)
         visible = lines[offset : offset + self.viewport_height]
