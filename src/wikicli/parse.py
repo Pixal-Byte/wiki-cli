@@ -1,8 +1,8 @@
-"""HTML (from kiwix-serve) -> plain text with numbered links."""
+"""Article HTML -> plain text with numbered internal links."""
 import unicodedata
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from urllib.parse import unquote, urldefrag, urljoin
+from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 
 import pypandoc
 from bs4 import BeautifulSoup, Tag
@@ -34,7 +34,7 @@ class RowKind(Enum):
 class Link:
     n: int
     text: str
-    path: str  # article path, relative to /content/<book>/
+    path: str  # article path, relative to the backend's article root
 
 @dataclass
 class InfoRow:
@@ -53,12 +53,18 @@ class Article:
 
 def _internal_path(href, base_url, content_root):
     """Article path for an internal link, or None to skip it."""
-    if not href or href.startswith("#"):
+    if not href or href.startswith("#") or not content_root:
         return None
     full, _ = urldefrag(urljoin(base_url, href))
-    if not full.startswith(content_root):
+    root = urlsplit(content_root)
+    target = urlsplit(full)
+    if (
+        target.scheme != root.scheme
+        or target.netloc != root.netloc
+        or not target.path.startswith(root.path)
+    ):
         return None  # external site
-    path = unquote(full[len(content_root):])
+    path = unquote(target.path[len(root.path):])
     if not path or path.startswith("I/"):  # skip images
         return None
     return path

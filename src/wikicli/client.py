@@ -3,16 +3,31 @@ import json
 import os
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
-HOST = os.environ.get("WIKI_HOST", "http://wiki-flux:8080")
+BACKEND = os.environ.get("WIKI_BACKEND", "wikipedia").strip().lower()
+if BACKEND not in {"wikipedia", "kiwix"}:
+    raise ValueError("WIKI_BACKEND must be 'wikipedia' or 'kiwix'")
+HOST = (
+    "https://en.wikipedia.org"
+    if BACKEND == "wikipedia"
+    else os.environ.get("WIKI_HOST", "http://wiki-flux:8080")
+)
 BOOK = os.environ.get("WIKI_BOOK", "wikipedia")
-CONTENT_ROOT = f"{HOST}/content/{BOOK}/"
+CONTENT_ROOT = (
+    f"{HOST}/wiki/"
+    if BACKEND == "wikipedia"
+    else f"{HOST}/content/{BOOK}/"
+)
 
 
 def get(url):
     """Returns (bytes, final_url_after_redirects)."""
-    with urlopen(url, timeout=15) as r:
+    request = Request(
+        url,
+        headers={"User-Agent": "WikiCLI/1.0 (https://github.com/Pixal-Byte/wiki-cli)"},
+    )
+    with urlopen(request, timeout=15) as r:
         return r.read(), r.geturl()
 
 

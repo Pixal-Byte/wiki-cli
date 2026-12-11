@@ -1,7 +1,27 @@
+import importlib
 import json
 from urllib.error import HTTPError
 
 from wikicli import client
+
+
+def test_backend_configuration_defaults_to_wikipedia_and_supports_kiwix(monkeypatch):
+    with monkeypatch.context() as config:
+        config.delenv("WIKI_BACKEND", raising=False)
+        config.setenv("WIKI_HOST", "http://kiwix.test")
+        config.setenv("WIKI_BOOK", "custom")
+        importlib.reload(client)
+
+        assert client.BACKEND == "wikipedia"
+        assert client.CONTENT_ROOT == "https://en.wikipedia.org/wiki/"
+
+        config.setenv("WIKI_BACKEND", "kiwix")
+        importlib.reload(client)
+
+        assert client.HOST == "http://kiwix.test"
+        assert client.CONTENT_ROOT == "http://kiwix.test/content/custom/"
+
+    importlib.reload(client)
 
 
 def test_get_returns_body_and_final_url(monkeypatch):
@@ -19,10 +39,17 @@ def test_get_returns_body_and_final_url(monkeypatch):
             return "http://wiki.test/final"
 
     calls = []
-    monkeypatch.setattr(client, "urlopen", lambda url, timeout: calls.append((url, timeout)) or Response())
+    monkeypatch.setattr(
+        client,
+        "urlopen",
+        lambda request, timeout: calls.append((request, timeout)) or Response(),
+    )
 
     assert client.get("http://wiki.test/start") == (b"body", "http://wiki.test/final")
-    assert calls == [("http://wiki.test/start", 15)]
+    request, timeout = calls[0]
+    assert request.full_url == "http://wiki.test/start"
+    assert request.get_header("User-agent").startswith("WikiCLI/")
+    assert timeout == 15
 
 
 def test_fetch_quotes_path_but_preserves_slashes(monkeypatch):
@@ -35,6 +62,18 @@ def test_fetch_quotes_path_but_preserves_slashes(monkeypatch):
         "http://wiki.test/content/book/Some%20page/Part%3F",
     )
     assert calls == ["http://wiki.test/content/book/Some%20page/Part%3F"]
+
+
+def test_fetch_uses_wikipedia_article_root(monkeypatch):
+    monkeypatch.setattr(client, "CONTENT_ROOT", "https://en.wikipedia.org/wiki/")
+    calls = []
+    monkeypatch.setattr(client, "get", lambda url: calls.append(url) or (b"page", url))
+
+    assert client.fetch("Some_page/Part") == (
+        b"page",
+        "https://en.wikipedia.org/wiki/Some_page/Part",
+    )
+    assert calls == ["https://en.wikipedia.org/wiki/Some_page/Part"]
 
 
 def test_direct_retries_title_with_initial_capital_and_deduplicates(monkeypatch):
