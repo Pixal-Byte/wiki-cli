@@ -148,7 +148,10 @@ def main():
                 print("WARN: Textual is unavailable; trying Rich.Live.", file=sys.stderr)
             else:
                 try:
-                    WikiApp(article).run()
+                    WikiApp(
+                        article,
+                        lambda path: to_article(client.fetch(path)),
+                    ).run()
                     return
                 except TERMINAL_ERRORS as error:
                     print(

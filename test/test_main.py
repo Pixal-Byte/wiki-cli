@@ -127,10 +127,13 @@ def test_main_launches_textual_for_interactive_default_mode(monkeypatch):
         SimpleNamespace(isatty=lambda: True),
     )
     calls = []
+    fetched = []
+    monkeypatch.setattr(cli.client, "fetch", lambda path: fetched.append(path) or path)
+    monkeypatch.setattr(cli, "to_article", lambda result: f"article:{result}")
 
     class FakeApp:
-        def __init__(self, article):
-            calls.append(("init", article))
+        def __init__(self, article, load_article):
+            calls.append(("init", article, load_article))
 
         def run(self):
             calls.append(("run",))
@@ -144,7 +147,10 @@ def test_main_launches_textual_for_interactive_default_mode(monkeypatch):
 
     cli.main()
 
-    assert calls == [("init", "article"), ("run",)]
+    assert calls[0][:2] == ("init", "article")
+    assert calls[1] == ("run",)
+    assert calls[0][2]("Linked_article") == "article:Linked_article"
+    assert fetched == ["Linked_article"]
 
 
 def test_main_uses_plain_text_for_noninteractive_default_mode(monkeypatch, capsys):
@@ -199,7 +205,7 @@ def test_main_falls_back_on_recognized_textual_startup_failure(monkeypatch, caps
     monkeypatch.setattr(
         cli,
         "WikiApp",
-        lambda article: SimpleNamespace(
+        lambda article, _load_article: SimpleNamespace(
             run=lambda: (_ for _ in ()).throw(OSError("no terminal"))
         ),
     )
@@ -222,7 +228,7 @@ def test_main_falls_back_through_renderers_on_unicode_terminal_failure(
     monkeypatch.setattr(
         cli,
         "WikiApp",
-        lambda article: SimpleNamespace(
+        lambda article, _load_article: SimpleNamespace(
             run=lambda: (_ for _ in ()).throw(UnicodeError("textual encoding"))
         ),
     )
@@ -250,7 +256,7 @@ def test_main_propagates_unexpected_textual_startup_failure(monkeypatch):
     monkeypatch.setattr(
         cli,
         "WikiApp",
-        lambda article: SimpleNamespace(
+        lambda article, _load_article: SimpleNamespace(
             run=lambda: (_ for _ in ()).throw(ValueError("application bug"))
         ),
     )
