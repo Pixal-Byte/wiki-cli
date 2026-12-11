@@ -6,11 +6,11 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
 
 ## Scope and behavior
 
-- Launch the Textual UI for the default article command when stdin and stdout are terminals. If Textual is unavailable or encounters a recognized terminal-startup failure, use a `rich.Live` TTY fallback. When full-screen terminal rendering is unavailable, use plain-text article browsing; leave `--list` and `--search` behavior unchanged.
+- Launch the Textual UI for the default article command when stdin and stdout are terminals. If Textual is unavailable or encounters a recognized terminal-startup failure, report the failure and try a `rich.Live` TTY fallback. If that fallback encounters a recognized terminal-rendering failure, report it and degrade to plain text rather than crashing. When stdin and stdout are not both terminals, use plain-text article output; leave `--list` and `--search` behavior unchanged.
 - Keep the title, references, and infobox regions in the existing overall layout. The references region remains fixed and lists only references whose markers occur in the currently visible article text or visible infobox rows.
 - Start keyboard focus on article content. Up/Down and Page Up/Page Down scroll the focused article or infobox; Tab switches focus between those panels. Other panels remain fixed for this initial version.
-- In the Rich.Live fallback, scroll the article and infobox proportionally in sync, with references derived from markers visible in either pane.
-- In plain-text mode, print infobox content followed by article text. If stdin is interactive, allow link selection, `b` for back, and `q` to quit; otherwise print once and exit.
+- In the Rich.Live fallback, scrolling either content pane moves both proportionally through their respective scrollable ranges, so both panes reach their ends together; references are derived from markers visible in either pane.
+- In plain-text mode, print infobox content followed by article text. When both stdin and stdout are terminals, allow link selection by number or unique text match (list ambiguous matches), `b` for back, and `q` or blank Enter to quit; otherwise print once and exit. Terminal detection selects interactive versus one-shot behavior; when interactive, navigation semantics remain consistent.
 - The `textual` dependency is already declared; avoid dependency changes unless implementation reveals a concrete need.
 
 ## Todos
@@ -33,15 +33,17 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
 
 4. **rich-live-fallback — Adding Rich.Live and plain-text fallbacks**
    - Add a repeatable Rich.Live TTY renderer for Textual-unavailable and recognized terminal-startup failures.
-   - Keep title and references fixed; scroll article and infobox proportionally together and filter references to visible markers from both panes.
+   - Keep title and references fixed; scrolling either content pane moves both proportionally through their respective scrollable ranges so both ends coincide, with references filtered to visible markers from both panes.
    - Support TTY keyboard scrolling without adding dependencies.
-   - For non-full-screen output, print the infobox then article as plain text; support link selection, `b` back, and `q` quit when stdin is interactive, and print once otherwise.
-   - Report recognized Textual fallback errors; do not hide unexpected application failures.
+   - When stdin and stdout are not both terminals, print the infobox then article as plain text and exit. When both are terminals, support link selection by number or unique text match (listing ambiguous matches), `b` back, and `q` or blank Enter to quit. Keep navigation semantics consistent across interactive renderers.
+   - Report Textual import failures and recognized terminal-startup errors, then try Rich.Live. If Rich.Live encounters a recognized terminal-rendering failure, report it and continue to plain text; do not crash on these expected environment failures.
+   - Keep unexpected application failures visible rather than silently misclassifying them as fallback conditions. Define and test the recognized environment-error boundaries instead of catching all exceptions.
    - Preserve `--list` and `--search` behavior.
+   - Fix the unavailable-Textual path: the current import guard prints a warning but leaves the TTY dispatch attempting to use an undefined `WikiApp`.
    - Depends on todo-1-textual-app and todo-2-scrollable-references.
 
 5. **todo-5-textual-tests — Adding and running focused validation**
-   - Add focused tests for scrolling, visible references, CLI dispatch, Rich.Live fallback, and plain-text browsing.
+   - Add focused tests for scrolling, visible references, CLI dispatch, Textual import/startup fallback and propagation of unexpected errors, proportional Rich.Live scroll synchronization, and plain-text output/navigation in interactive and non-interactive modes.
    - Run the focused and full existing pytest suites where practical.
    - Run compile checks.
    - Depends on todo-2-scrollable-references, todo-3-cli-textual-dispatch, and rich-live-fallback.
@@ -49,5 +51,6 @@ The default CLI path currently prints a static Rich `WikiLayout`; `ui.py` has a 
 ## Notes
 
 - The parser numbers internal links and inserts `[n]` markers into article text; infobox extraction also retains text markers. Use these markers to derive the currently visible reference subset.
+- The default non-TTY article path currently renders the static Rich layout instead of the planned plain-text fallback. `--search` uses a separate pager/browser path; preserve its current behavior rather than folding it into this fallback.
 - Existing `test/` tests use pytest. Keep changes localized to `src/wikicli/app.py`, `src/wikicli/ui.py`, `src/wikicli/__main__.py`, and focused tests under `test/`.
-- Fall back to Rich.Live only for Textual import and known terminal-startup failures; unexpected application errors should surface instead of being silently treated as a fallback condition.
+- Advance between fallback stages for recognized environment failures, reporting each one; unexpected application errors must remain visible and must not be silently treated as environment failures.
