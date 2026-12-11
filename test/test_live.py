@@ -35,6 +35,15 @@ def test_live_article_scrolls_both_panes_to_proportional_endpoints():
     assert view.article_view.max_offset > view.infobox_view.max_offset > 0
     article_max = view.article_view.max_offset
     infobox_max = view.infobox_view.max_offset
+    halfway = max(article_max, infobox_max) // 2
+    expected_position = halfway / max(article_max, infobox_max)
+    view.scroll(halfway)
+    _render(view)
+
+    assert view.article_view.position == view.infobox_view.position == expected_position
+    assert view.article_view.max_offset == article_max
+    assert view.infobox_view.max_offset == infobox_max
+
     view.scroll(max(article_max, infobox_max))
     _render(view)
 

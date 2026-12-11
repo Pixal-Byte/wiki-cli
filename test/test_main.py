@@ -98,6 +98,21 @@ def test_main_search_mode_browses_search_result(monkeypatch):
     assert seen[0].text == "result"
 
 
+def test_main_search_mode_prints_result_in_noninteractive_mode(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["wiki", "--search", "some", "query"])
+    monkeypatch.setattr(cli.client, "search_page", lambda term: (b"html", "url"))
+    monkeypatch.setattr(cli, "to_article", lambda result: SimpleNamespace(text="result"))
+    _set_tty(monkeypatch, stdin=False, stdout=False)
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda *args: pytest.fail("non-interactive search prompted for input"),
+    )
+
+    cli.main()
+
+    assert capsys.readouterr().out == "result\n"
+
+
 def test_main_launches_textual_for_interactive_default_mode(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
     monkeypatch.setattr(cli, "load", lambda term: "article")
@@ -195,6 +210,37 @@ def test_main_falls_back_on_recognized_textual_startup_failure(monkeypatch, caps
 
     assert calls[0][0] == "article"
     assert "no terminal" in capsys.readouterr().err
+
+
+def test_main_falls_back_through_renderers_on_unicode_terminal_failure(
+    monkeypatch, capsys
+):
+    monkeypatch.setattr(sys, "argv", ["wiki", "Example"])
+    article = Article("Example", "article text", [], [])
+    monkeypatch.setattr(cli, "load", lambda term: article)
+    _set_tty(monkeypatch, stdin=True, stdout=True)
+    monkeypatch.setattr(
+        cli,
+        "WikiApp",
+        lambda article: SimpleNamespace(
+            run=lambda: (_ for _ in ()).throw(UnicodeError("textual encoding"))
+        ),
+    )
+    monkeypatch.setattr(
+        cli,
+        "run_live",
+        lambda *args: (_ for _ in ()).throw(
+            cli.LiveTerminalError("live encoding")
+        ),
+    )
+    monkeypatch.setattr("builtins.input", lambda prompt: "")
+
+    cli.main()
+
+    output = capsys.readouterr()
+    assert output.out == "article text\n"
+    assert "Textual could not start (textual encoding)" in output.err
+    assert "Rich.Live could not render (live encoding)" in output.err
 
 
 def test_main_propagates_unexpected_textual_startup_failure(monkeypatch):
