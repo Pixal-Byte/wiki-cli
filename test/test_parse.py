@@ -21,6 +21,15 @@ def test_internal_path_skips_non_article_links():
     assert _internal_path("./", base, root) is None
 
 
+def test_internal_path_accepts_wikipedia_links_and_rejects_other_hosts():
+    base = "https://en.wikipedia.org/wiki/Redirected_title"
+    root = "https://en.wikipedia.org/wiki/"
+
+    assert _internal_path("/wiki/Some_article#History", base, root) == "Some_article"
+    assert _internal_path("https://en.wikipedia.org.evil.test/wiki/Article", base, root) is None
+    assert _internal_path("https://example.test/wiki/Article", base, root) is None
+
+
 def test_parse_extracts_infobox_deduplicates_links_and_removes_junk(monkeypatch):
     converted = {}
 
@@ -71,3 +80,21 @@ def test_parse_uses_document_title_when_h1_is_missing(monkeypatch):
     article = parse(b"<html><title>Fallback title</title></html>", "", "")
 
     assert article.title == "Fallback title"
+
+
+def test_parse_resolves_wikipedia_article_links(monkeypatch):
+    monkeypatch.setattr(parse_module.pypandoc, "convert_text", lambda *args, **kwargs: "")
+    html = b"""
+    <html><body><h1>Redirect target</h1>
+      <a href="/wiki/Another_article">Another article</a>
+      <a href="https://example.test/wiki/External">External</a>
+    </body></html>
+    """
+
+    article = parse(
+        html,
+        "https://en.wikipedia.org/wiki/Redirect_target",
+        "https://en.wikipedia.org/wiki/",
+    )
+
+    assert article.links == [Link(1, "Another article", "Another_article")]

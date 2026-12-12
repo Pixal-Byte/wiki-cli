@@ -31,6 +31,12 @@ The project dependencies are declared in `pyproject.toml`:
 - [Beautiful Soup](https://www.crummy.com/software/BeautifulSoup/) — HTML parsing
 - [pypandoc_binary](https://pypi.org/project/pypandoc-binary/) — Pandoc-based document conversion
 
+## Article backend
+
+WikiCLI reads English Wikipedia by default. To use a Kiwix server instead, set
+`WIKI_BACKEND=kiwix`; `WIKI_HOST` and `WIKI_BOOK` configure its server and book
+(defaulting to `http://wiki-flux:8080` and `wikipedia`).
+
 ## Development
 
 Create an isolated environment and install the project in editable mode:
