@@ -2,6 +2,8 @@ import importlib
 import json
 from urllib.error import HTTPError
 
+import pytest
+
 from wikicli import client
 
 
@@ -20,6 +22,33 @@ def test_backend_configuration_defaults_to_wikipedia_and_supports_kiwix(monkeypa
 
         assert client.HOST == "http://kiwix.test"
         assert client.CONTENT_ROOT == "http://kiwix.test/content/custom/"
+
+    importlib.reload(client)
+
+
+@pytest.mark.parametrize(
+    ("host", "book"),
+    [
+        (None, "custom"),
+        ("http://kiwix.test", None),
+        ("", "custom"),
+        ("http://kiwix.test", " "),
+    ],
+)
+def test_kiwix_requires_host_and_book(monkeypatch, host, book):
+    with monkeypatch.context() as config:
+        config.setenv("WIKI_BACKEND", "kiwix")
+        if host is None:
+            config.delenv("WIKI_HOST", raising=False)
+        else:
+            config.setenv("WIKI_HOST", host)
+        if book is None:
+            config.delenv("WIKI_BOOK", raising=False)
+        else:
+            config.setenv("WIKI_BOOK", book)
+
+        with pytest.raises(ValueError, match="WIKI_HOST and WIKI_BOOK"):
+            importlib.reload(client)
 
     importlib.reload(client)
 

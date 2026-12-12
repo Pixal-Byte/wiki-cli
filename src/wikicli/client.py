@@ -8,12 +8,16 @@ from urllib.request import Request, urlopen
 BACKEND = os.environ.get("WIKI_BACKEND", "wikipedia").strip().lower()
 if BACKEND not in {"wikipedia", "kiwix"}:
     raise ValueError("WIKI_BACKEND must be 'wikipedia' or 'kiwix'")
-HOST = (
-    "https://en.wikipedia.org"
-    if BACKEND == "wikipedia"
-    else os.environ.get("WIKI_HOST", "http://wiki-flux:8080")
-)
-BOOK = os.environ.get("WIKI_BOOK", "wikipedia")
+if BACKEND == "wikipedia":
+    HOST = "https://en.wikipedia.org"
+    BOOK = os.environ.get("WIKI_BOOK", "wikipedia")
+else:
+    HOST = os.environ.get("WIKI_HOST")
+    BOOK = os.environ.get("WIKI_BOOK")
+    if not HOST or not HOST.strip() or not BOOK or not BOOK.strip():
+        raise ValueError(
+            "WIKI_HOST and WIKI_BOOK must be set when WIKI_BACKEND=kiwix"
+        )
 CONTENT_ROOT = (
     f"{HOST}/wiki/"
     if BACKEND == "wikipedia"
