@@ -156,6 +156,7 @@ def test_suggest_decodes_results_and_omits_missing_paths(monkeypatch):
 
 
 def test_search_page_builds_encoded_query(monkeypatch):
+    monkeypatch.setattr(client, "BACKEND", "kiwix")
     monkeypatch.setattr(client, "HOST", "http://wiki.test")
     monkeypatch.setattr(client, "BOOK", "wikipedia")
     calls = []
@@ -166,3 +167,47 @@ def test_search_page_builds_encoded_query(monkeypatch):
         "http://wiki.test/search?content=wikipedia&pattern=A+%26+B",
     )
     assert calls == ["http://wiki.test/search?content=wikipedia&pattern=A+%26+B"]
+
+
+def test_search_page_queries_wikipedia_and_returns_linked_results(monkeypatch):
+    monkeypatch.setattr(client, "BACKEND", "wikipedia")
+    monkeypatch.setattr(client, "HOST", "https://en.wikipedia.org")
+    monkeypatch.setattr(client, "CONTENT_ROOT", "https://en.wikipedia.org/wiki/")
+    calls = []
+    response = {
+        "query": {
+            "search": [
+                {"title": "A & B"},
+                {"title": "Some/Article"},
+            ]
+        }
+    }
+    monkeypatch.setattr(
+        client,
+        "get",
+        lambda url: calls.append(url) or (json.dumps(response).encode(), url),
+    )
+
+    page, base_url = client.search_page("A & B")
+
+    assert calls == [
+        "https://en.wikipedia.org/w/api.php?action=query&list=search"
+        "&srsearch=A+%26+B&srlimit=10&format=json"
+    ]
+    assert base_url == "https://en.wikipedia.org/wiki/"
+    assert b"<h1>Search results for A &amp; B</h1>" in page
+    assert b'href="/wiki/A_%26_B">A &amp; B</a>' in page
+    assert b'href="/wiki/Some/Article">Some/Article</a>' in page
+
+
+def test_search_page_surfaces_wikipedia_api_errors(monkeypatch):
+    monkeypatch.setattr(client, "BACKEND", "wikipedia")
+    monkeypatch.setattr(client, "HOST", "https://en.wikipedia.org")
+    monkeypatch.setattr(
+        client,
+        "get",
+        lambda url: (b'{"error":{"info":"search unavailable"}}', url),
+    )
+
+    with pytest.raises(ValueError, match="Wikipedia search failed: search unavailable"):
+        client.search_page("query")
