@@ -61,5 +61,38 @@ def suggest(term):
 
 
 def search_page(term):
+    if BACKEND == "wikipedia":
+        q = urlencode(
+            {
+                "action": "query",
+                "list": "search",
+                "srsearch": term,
+                "srlimit": 10,
+                "format": "json",
+            }
+        )
+        data, _ = get(f"{HOST}/w/api.php?{q}")
+        payload = json.loads(data)
+        if "error" in payload:
+            info = payload["error"].get("info", "unknown API error")
+            raise ValueError(f"Wikipedia search failed: {info}")
+        try:
+            results = payload["query"]["search"]
+        except (KeyError, TypeError) as error:
+            raise ValueError("Invalid response from Wikipedia search API") from error
+        items = "".join(
+            f'<li><a href="/wiki/{quote(title.replace(" ", "_"), safe="/")}">'
+            f"{html.escape(title)}</a></li>"
+            for title in (result["title"] for result in results)
+        )
+        page = (
+            "<html><body><h1>Search results for "
+            + html.escape(term)
+            + "</h1><ol>"
+            + items
+            + "</ol></body></html>"
+        )
+        return page.encode(), CONTENT_ROOT
+
     q = urlencode({"content": BOOK, "pattern": term})
     return get(f"{HOST}/search?{q}")
