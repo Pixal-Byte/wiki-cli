@@ -60,7 +60,12 @@ def test_pick_reports_empty_and_invalid_selection(monkeypatch):
 def test_load_falls_back_to_suggestion(monkeypatch):
     calls = []
     monkeypatch.setattr(cli.client, "direct", lambda term: None)
-    monkeypatch.setattr(cli.client, "suggest", lambda term: [("Title", "Article_Path")])
+    monkeypatch.setattr(
+        cli.client,
+        "suggest",
+        lambda term: [("First", "First_Path"), ("Title", "Article_Path")],
+    )
+    monkeypatch.setattr("builtins.input", lambda prompt: "2")
     monkeypatch.setattr(cli.client, "fetch", lambda path: (b"html", path))
     monkeypatch.setattr(cli, "to_article", lambda got: calls.append(got) or "article")
 

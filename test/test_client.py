@@ -141,6 +141,7 @@ def test_direct_propagates_http_errors_other_than_not_found(monkeypatch):
 
 
 def test_suggest_decodes_results_and_omits_missing_paths(monkeypatch):
+    monkeypatch.setattr(client, "BACKEND", "kiwix")
     monkeypatch.setattr(client, "HOST", "http://wiki.test")
     monkeypatch.setattr(client, "BOOK", "my book")
     calls = []
@@ -153,6 +154,26 @@ def test_suggest_decodes_results_and_omits_missing_paths(monkeypatch):
 
     assert client.suggest("A & B") == [("A & B", "A_%26_B"), ("Plain", "Plain")]
     assert calls == ["http://wiki.test/suggest?content=my+book&term=A+%26+B"]
+
+
+def test_suggest_queries_wikipedia_and_returns_decoded_titles_and_paths(monkeypatch):
+    monkeypatch.setattr(client, "BACKEND", "wikipedia")
+    monkeypatch.setattr(client, "HOST", "https://en.wikipedia.org")
+    calls = []
+    response = {"query": {"search": [{"title": "Caf\u00e9 &amp; Books"}]}}
+    monkeypatch.setattr(
+        client,
+        "get",
+        lambda url: calls.append(url) or (json.dumps(response).encode(), url),
+    )
+
+    assert client.suggest("Caf\u00e9 & Books") == [
+        ("Caf\u00e9 & Books", "Caf\u00e9_&_Books")
+    ]
+    assert calls == [
+        "https://en.wikipedia.org/w/api.php?action=query&list=search"
+        "&srsearch=Caf%C3%A9+%26+Books&srlimit=10&format=json"
+    ]
 
 
 def test_search_page_builds_encoded_query(monkeypatch):
