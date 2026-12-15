@@ -51,6 +51,30 @@ def direct(term):
 
 
 def suggest(term):
+    if BACKEND == "wikipedia":
+        q = urlencode(
+            {
+                "action": "query",
+                "list": "search",
+                "srsearch": term,
+                "srlimit": 10,
+                "format": "json",
+            }
+        )
+        data, _ = get(f"{HOST}/w/api.php?{q}")
+        payload = json.loads(data)
+        if "error" in payload:
+            info = payload["error"].get("info", "unknown API error")
+            raise ValueError(f"Wikipedia suggestions failed: {info}")
+        try:
+            results = payload["query"]["search"]
+        except (KeyError, TypeError) as error:
+            raise ValueError("Invalid response from Wikipedia search API") from error
+        return [
+            (title, title.replace(" ", "_"))
+            for title in (html.unescape(result["title"]) for result in results)
+        ]
+
     q = urlencode({"content": BOOK, "term": term})
     data, _ = get(f"{HOST}/suggest?{q}")
     return [
